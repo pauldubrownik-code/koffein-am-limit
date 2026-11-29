@@ -379,3 +379,10 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
 .sv-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); font: 500 17px var(--f-body); }
 .sv-row b { font-weight: 700; text-align: right; }
 .sv-row b.miss { color: var(--accent); }
+
+#pTestBox { margin-top: 10px; }
+.tt { display: flex; align-items: baseline; gap: 8px; }
+.tt-hr { font: 800 56px var(--f-body); font-variant-numeric: tabular-nums; }
+.tt-u { font: 600 20px var(--f-body); color: var(--ink2); }
+.tt-ok { color: var(--accent2, #2fd3c0); font: 800 22px var(--f-body); }
+.tt-bad { color: var(--accent); font: 800 22px var(--f-body); }

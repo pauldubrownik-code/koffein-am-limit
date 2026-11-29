@@ -379,6 +379,13 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
 .sv-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); font: 500 17px var(--f-body); }
 .sv-row b { font-weight: 700; text-align: right; }
 .sv-row b.miss { color: var(--accent); }
+
+#pTestBox { margin-top: 10px; }
+.tt { display: flex; align-items: baseline; gap: 8px; }
+.tt-hr { font: 800 56px var(--f-body); font-variant-numeric: tabular-nums; }
+.tt-u { font: 600 20px var(--f-body); color: var(--ink2); }
+.tt-ok { color: var(--accent2, #2fd3c0); font: 800 22px var(--f-body); }
+.tt-bad { color: var(--accent); font: 800 22px var(--f-body); }
 </style>
 <div class="wrap">
   <header class="hero">
@@ -451,7 +458,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
       <div class="setbox" id="pulsePanel">
         <div class="row" style="justify-content:space-between"><h3>Puls (Polar H10)</h3><span class="pill ex" id="pStatus">nicht verbunden</span></div>
         <div class="row" style="margin-top:8px"><div class="bpm"><span id="bpmNow">–</span> <small>bpm</small></div><div id="pLive" style="flex:1;min-width:160px"></div></div>
-        <div class="row" style="margin-top:8px"><button class="btn small" type="button" id="pDemo" hidden>Probelauf</button><button class="btn small" type="button" id="pDiag">Bluetooth prüfen</button><label class="btn small" style="cursor:pointer">Polar-Datei einlesen<input type="file" id="pFile" accept=".csv,.tcx,.txt,text/csv,text/xml,application/xml" hidden></label></div>
+        <div class="row" style="margin-top:8px"><button class="btn small" type="button" id="pDemo" hidden>Probelauf</button><button class="btn small" type="button" id="pDiag">Bluetooth prüfen</button><button class="btn small primary" type="button" id="pTest">Gurt testen (10 s)</button><label class="btn small" style="cursor:pointer">Polar-Datei einlesen<input type="file" id="pFile" accept=".csv,.tcx,.txt,text/csv,text/xml,application/xml" hidden></label></div>
         <p class="hint" id="pFileMsg" style="margin-top:6px">Kein Bluetooth nötig: Satz mit Polar Beat aufnehmen, in Polar Flow (Web) die Einheit als CSV oder TCX exportieren und hier einlesen. Dann nur noch Wiederholungen und Gewicht eintragen.</p>
         <pre class="diag" id="btDiag" hidden></pre>
         <p class="hint" id="pMsg" role="status"></p>
@@ -459,6 +466,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
       <div class="xstage">
         <div class="ringbox" id="xRingBox" hidden><div class="ringwrap"><div class="ring" id="xRing"></div><div class="ringtxt"><div class="timer" id="xClock">02:00</div></div></div></div>
         <div class="info" id="xInfo" role="status"></div>
+        <div class="panel" id="pTestBox" hidden aria-live="polite"></div>
         <button class="btn primary" id="xMain" type="button" style="width:100%;min-height:68px;font-size:19px;margin-top:10px">Gurt verbinden</button>
         <div class="row" style="justify-content:center;margin-top:6px"><button class="btn small" id="xSkip" type="button" hidden></button></div>
       </div>
@@ -1438,6 +1446,22 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
   }
   function pReady() { setPill(); }
   function setPill() { var e = $('setPill'); if (!e) return; e.className = 'pill ' + (P.on ? 'ok' : 'ex'); e.textContent = P.on ? (P.demo ? 'Probelauf' : 'Gurt verbunden') : 'Kein Gurt: nur Stoppuhr'; }
+  var testT = null;
+  function runTest() {
+    var box = $('pTestBox'); if (!box) return;
+    if (!navigator.bluetooth) { showDiag(); box.hidden = false; box.innerHTML = '<b class="tt-bad">Kein Bluetooth in diesem Fenster.</b><p class="hint">Der Test kann hier nicht laufen. Siehe „Bluetooth prüfen“.</p>'; return; }
+    if (!P.on) { P.testAfter = true; box.hidden = false; box.innerHTML = '<b>Verbinde …</b><p class="hint">Wähle in der Liste deinen Polar H10. Danach startet der Test von selbst.</p>'; connectBT(); return; }
+    clearInterval(testT); var t0 = Date.now(), n = 10; box.hidden = false;
+    function draw() {
+      var el = (Date.now() - t0) / 1000, s = P.samples.filter(function (q) { return q.t >= t0; }), last = s.length ? s[s.length - 1].hr : null, left = Math.max(0, Math.ceil(n - el));
+      if (el < n) { box.innerHTML = '<div class="tt"><span class="tt-hr">' + (last != null ? last : '–') + '</span><span class="tt-u">bpm</span></div><p class="hint">Test läuft, noch ' + left + ' s. ' + s.length + ' Werte empfangen. Nichts davon wird gespeichert.</p>'; return; }
+      clearInterval(testT); testT = null;
+      var ok = s.length >= 5, nc = P.contact === false;
+      box.innerHTML = ok && !nc ? '<b class="tt-ok">Gurt funktioniert</b><p class="hint">' + s.length + ' Werte in 10 s, Ø ' + Math.round(mean(s.map(function (q) { return q.hr; }))) + ' bpm. Du kannst messen. Dieser Test wurde nicht gespeichert.</p>'
+        : '<b class="tt-bad">' + (nc ? 'Kein Hautkontakt' : 'Kein Signal') + '</b><p class="hint">' + (nc ? 'Elektroden anfeuchten und den Gurt fest anlegen, dann noch einmal testen.' : 'Nur ' + s.length + ' Werte in 10 s. Polar Beat schließen, Gurt anfeuchten, dann noch einmal testen.') + '</p>';
+    }
+    draw(); testT = setInterval(draw, 500);
+  }
   function connectBT() {
     if (!navigator.bluetooth) { pStatus('nicht möglich', 'warn'); pMsg('Bluetooth ist in dieser Ansicht nicht verfügbar. Öffne die Seite im Browser Bluefy oder trage die Pulswerte von Hand ein.' + diag()); return; }
     pStatus('suche …'); pMsg('Wähle deinen Polar H10 in der Liste. Schließe vorher die Polar-Apps.');
@@ -1445,7 +1469,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
       P.dev = d; d.addEventListener('gattserverdisconnected', function () { P.on = false; pStatus('getrennt', 'warn'); pReady(); }); return d.gatt.connect();
     }).then(function (srv) { P.srv = srv; return srv.getPrimaryService('heart_rate'); }).then(function (svc) { return svc.getCharacteristic('heart_rate_measurement'); }).then(function (ch) {
       ch.addEventListener('characteristicvaluechanged', function (e) { var r = parseHR(e.target.value); onHR(r.hr, r.rr, r.contact); }); return ch.startNotifications();
-    }).then(function () { P.on = true; P.demo = false; pStatus('verbunden', 'ok'); pMsg('Verbunden.'); pReady(); readBattery(); renderLamp(); if (X.phase === 'connect') xPhase('ready'); }).catch(function (e) {
+    }).then(function () { P.on = true; P.demo = false; pStatus('verbunden', 'ok'); pMsg('Verbunden.'); pReady(); readBattery(); renderLamp(); if (X.phase === 'connect') xPhase('ready'); if (P.testAfter) { P.testAfter = false; runTest(); } }).catch(function (e) {
       var n = e && e.name; pStatus('nicht verbunden', 'warn'); renderLamp(); showDiag('Fehler: ' + (e && e.name ? e.name : '?') + (e && e.message ? ' – ' + e.message : ''));
       pMsg((n === 'NotFoundError' ? 'Kein Gerät gewählt. Gurt anfeuchten, anlegen und noch einmal versuchen.' : (n === 'SecurityError' || n === 'NotAllowedError') ? 'Bluetooth ist in dieser Ansicht gesperrt. Öffne die Seite in Bluefy oder nutze den Probelauf.' : 'Verbindung fehlgeschlagen: ' + (e && e.message ? e.message : 'unbekannt') + '. Gurt anfeuchten, Polar-Apps schließen, noch einmal versuchen.') + diag((n || 'Fehler') + (e && e.message ? ': ' + e.message : '')));
     });
@@ -2097,7 +2121,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     $('nextBtn').addEventListener('click', function () { if (validStep()) { ui.step = Math.min(3, ui.step + 1); renderSteps(); window.scrollTo(0, 0); } });
     $('backBtn').addEventListener('click', function () { ui.step = Math.max(0, ui.step - 1); $('formMsg').textContent = ''; renderSteps(); });
     $('form').addEventListener('submit', saveForm);
-    $('pFile').addEventListener('change', function (e) { importPolar(e.target.files && e.target.files[0]); e.target.value = ''; }); $('pDemo').addEventListener('click', toggleDemo); $('pDiag').addEventListener('click', function () { showDiag(''); }); setInterval(lampUpdate, 1000); ['x-kg', 'x-load', 'f-reps'].forEach(function (id) { $(id).addEventListener('input', function () { setTimeout(xAuto, 0); }); }); $('repMinus').addEventListener('click', xAuto); $('repPlus').addEventListener('click', xAuto);
+    $('pFile').addEventListener('change', function (e) { importPolar(e.target.files && e.target.files[0]); e.target.value = ''; }); $('pDemo').addEventListener('click', toggleDemo); $('pTest').addEventListener('click', runTest); $('pDiag').addEventListener('click', function () { showDiag(''); }); setInterval(lampUpdate, 1000); ['x-kg', 'x-load', 'f-reps'].forEach(function (id) { $(id).addEventListener('input', function () { setTimeout(xAuto, 0); }); }); $('repMinus').addEventListener('click', xAuto); $('repPlus').addEventListener('click', xAuto);
     $('xMain').addEventListener('click', xMainClick); $('xSkip').addEventListener('click', xSkipClick);
     $('xPerson').addEventListener('click', function (e) { var b = e.target.closest('[data-xp]'); if (!b) return; $('f-person').value = b.getAttribute('data-xp'); onPersonChange(); });
     [['x-kg', 'f-kg'], ['x-load', 'f-load']].forEach(function (q) { $(q[0]).addEventListener('input', function () { $(q[1]).value = this.value; $(q[1]).dataset.auto = ''; updateDose(); }); });
