@@ -366,6 +366,19 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
 .hrtab td { padding: 9px 6px; border-top: 1px solid var(--line, rgba(255,255,255,.08)); }
 .hrtab .num { text-align: right; font-variant-numeric: tabular-nums; }
 .hrtab td:first-child { font-size: 14px; line-height: 1.3; }
+
+/* Speicher-Bestätigung */
+#savedBox { border: 1.5px solid var(--accent2, #2fd3c0); }
+.sv-h { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.sv-h > i { font-style: normal; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--accent2, #2fd3c0); color: #04201c; font: 800 20px var(--f-body); flex: none; }
+.sv-h > div { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.sv-h b { font: 700 20px var(--f-body); }
+.sv-h span { font: 500 16px var(--f-body); color: var(--ink2); }
+.sv-where { font: 600 16px var(--f-body); color: var(--accent2, #2fd3c0); margin-bottom: 10px; }
+.sv-where.warn { color: var(--accent); }
+.sv-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line, rgba(255,255,255,.08)); font: 500 17px var(--f-body); }
+.sv-row b { font-weight: 700; text-align: right; }
+.sv-row b.miss { color: var(--accent); }
 </style>
 <div class="wrap">
   <header class="hero">
@@ -568,6 +581,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
 
   <!-- ERGEBNISSE -->
   <section id="v-ergebnisse" class="stack" hidden>
+    <div class="panel" id="savedBox" hidden></div>
     <div class="row" style="justify-content:space-between">
       <div class="chips" id="personChips" role="group" aria-label="Person wählen"></div>
       <label class="check" style="padding:0"><input type="checkbox" id="cleanOnly"><span style="font-size:14px">nur saubere Sitzungen</span></label>
@@ -1348,7 +1362,22 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     if (sf.st === 'bad' && !warned) { warned = true; $('formMsg').textContent = 'Dosis über der Tagesgrenze. Prüfe die Werte. Wenn sie stimmen, noch einmal auf Speichern tippen.'; return; }
     warned = false; if (ui.hrs) d.hrs = ui.hrs; if (ui.setsec) d.setsec = ui.setsec; if (ui.hrsrc) d.hrsrc = ui.hrsrc; d.flags = flagsOf(d); d.sess = ui.sess; d.saved = Date.now();
     var id = ui.editId || store.newId(); $('saveBtn').disabled = true;
-    store.save(id, clean(d)).then(function () { resetForm(); setTab('ergebnisse'); }, function (e) { $('formMsg').textContent = 'Speichern nicht möglich (' + (e && e.code ? e.code : 'Fehler') + '). Du brauchst Schreibrechte auf dieser Seite.'; }).then(function () { $('saveBtn').disabled = false; });
+    var snap = clean(d); store.save(id, snap).then(function () { resetForm(); setTab('ergebnisse'); showSaved(snap); }, function (e) { $('formMsg').textContent = 'Speichern nicht möglich (' + (e && e.code ? e.code : 'Fehler') + '). Du brauchst Schreibrechte auf dieser Seite.'; }).then(function () { $('saveBtn').disabled = false; });
+  }
+  function showSaved(s) {
+    var box = $('savedBox'); if (!box) return;
+    var hs = s.hrs ? s.hrs.filter(function (v) { return v != null; }) : [];
+    function row(k, v, ok) { return '<div class="sv-row"><span>' + k + '</span><b class="' + (ok === false ? 'miss' : '') + '">' + v + '</b></div>'; }
+    var where = memMode ? 'Nur auf diesem Gerät gespeichert, noch nicht in der gemeinsamen Datenbank' : 'In der gemeinsamen Datenbank gespeichert';
+    box.innerHTML = '<div class="sv-h"><i>&#10003;</i><div><b>Gespeichert</b><span>' + esc(name(s.person)) + ' · ' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + ' · ' + s.mg + ' mg</span></div><button type="button" class="btn small" id="svX">Schließen</button></div>' +
+      '<p class="sv-where' + (memMode ? ' warn' : '') + '">' + where + '</p>' +
+      row('Wiederholungen', s.reps != null ? s.reps : 'fehlt', s.reps != null) +
+      row('Ruhepuls', s.hr0 != null ? s.hr0 + ' bpm' : 'nicht eingetragen', s.hr0 != null) +
+      row('HRV', s.rmssd != null ? s.rmssd + ' ms' : 'nicht eingetragen', s.rmssd != null) +
+      row('Pulskurve im Satz', hs.length ? hs.length + ' Messpunkte, Spitze ' + Math.max.apply(null, hs) + ' bpm' : 'keine Kurve gespeichert', hs.length > 0) +
+      row('Satzdauer', s.setsec ? s.setsec + ' s' : 'nicht gemessen', !!s.setsec);
+    box.hidden = false; try { window.scrollTo(0, 0); } catch (e) { }
+    $('svX').addEventListener('click', function () { box.hidden = true; });
   }
   function startTimer() {
     var w = num($('f-wait').value); if (w == null) w = 60; timerEnd = Date.now() + w * 60000;

@@ -588,7 +588,22 @@
     if (sf.st === 'bad' && !warned) { warned = true; $('formMsg').textContent = 'Dosis über der Tagesgrenze. Prüfe die Werte. Wenn sie stimmen, noch einmal auf Speichern tippen.'; return; }
     warned = false; if (ui.hrs) d.hrs = ui.hrs; if (ui.setsec) d.setsec = ui.setsec; if (ui.hrsrc) d.hrsrc = ui.hrsrc; d.flags = flagsOf(d); d.sess = ui.sess; d.saved = Date.now();
     var id = ui.editId || store.newId(); $('saveBtn').disabled = true;
-    store.save(id, clean(d)).then(function () { resetForm(); setTab('ergebnisse'); }, function (e) { $('formMsg').textContent = 'Speichern nicht möglich (' + (e && e.code ? e.code : 'Fehler') + '). Du brauchst Schreibrechte auf dieser Seite.'; }).then(function () { $('saveBtn').disabled = false; });
+    var snap = clean(d); store.save(id, snap).then(function () { resetForm(); setTab('ergebnisse'); showSaved(snap); }, function (e) { $('formMsg').textContent = 'Speichern nicht möglich (' + (e && e.code ? e.code : 'Fehler') + '). Du brauchst Schreibrechte auf dieser Seite.'; }).then(function () { $('saveBtn').disabled = false; });
+  }
+  function showSaved(s) {
+    var box = $('savedBox'); if (!box) return;
+    var hs = s.hrs ? s.hrs.filter(function (v) { return v != null; }) : [];
+    function row(k, v, ok) { return '<div class="sv-row"><span>' + k + '</span><b class="' + (ok === false ? 'miss' : '') + '">' + v + '</b></div>'; }
+    var where = memMode ? 'Nur auf diesem Gerät gespeichert, noch nicht in der gemeinsamen Datenbank' : 'In der gemeinsamen Datenbank gespeichert';
+    box.innerHTML = '<div class="sv-h"><i>&#10003;</i><div><b>Gespeichert</b><span>' + esc(name(s.person)) + ' · ' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + ' · ' + s.mg + ' mg</span></div><button type="button" class="btn small" id="svX">Schließen</button></div>' +
+      '<p class="sv-where' + (memMode ? ' warn' : '') + '">' + where + '</p>' +
+      row('Wiederholungen', s.reps != null ? s.reps : 'fehlt', s.reps != null) +
+      row('Ruhepuls', s.hr0 != null ? s.hr0 + ' bpm' : 'nicht eingetragen', s.hr0 != null) +
+      row('HRV', s.rmssd != null ? s.rmssd + ' ms' : 'nicht eingetragen', s.rmssd != null) +
+      row('Pulskurve im Satz', hs.length ? hs.length + ' Messpunkte, Spitze ' + Math.max.apply(null, hs) + ' bpm' : 'keine Kurve gespeichert', hs.length > 0) +
+      row('Satzdauer', s.setsec ? s.setsec + ' s' : 'nicht gemessen', !!s.setsec);
+    box.hidden = false; try { window.scrollTo(0, 0); } catch (e) { }
+    $('svX').addEventListener('click', function () { box.hidden = true; });
   }
   function startTimer() {
     var w = num($('f-wait').value); if (w == null) w = 60; timerEnd = Date.now() + w * 60000;
