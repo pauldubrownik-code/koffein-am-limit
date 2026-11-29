@@ -900,6 +900,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
       return dbApi.doc('config/main').set({ names: cfg.names, kg: cfg.kg, rm1: cfg.rm1, u18: cfg.u18, order: cfg.order, hyp: cfg.hyp, prep: cfg.prep || {} });
     }
   };
+  function unpackHr(s) { if ((!s.hrs || !s.hrs.length) && s.hrstr) s.hrs = String(s.hrstr).split(',').map(function (v) { return v === '' ? null : Number(v); }); return s; }
   function clean(d) { var o = {}; Object.keys(d).forEach(function (k) { if (d[k] !== undefined && k !== 'id') o[k] = d[k]; }); return o; }
   function seq(list, fn) { return list.reduce(function (p, x) { return p.then(function () { return fn(x); }); }, Promise.resolve()); }
 
@@ -1360,9 +1361,21 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     d.kg = d.kg || null;
     var sf = safety(d.person, d.mg, d.extra, d.kg);
     if (sf.st === 'bad' && !warned) { warned = true; $('formMsg').textContent = 'Dosis über der Tagesgrenze. Prüfe die Werte. Wenn sie stimmen, noch einmal auf Speichern tippen.'; return; }
-    warned = false; if (ui.hrs) d.hrs = ui.hrs; if (ui.setsec) d.setsec = ui.setsec; if (ui.hrsrc) d.hrsrc = ui.hrsrc; d.flags = flagsOf(d); d.sess = ui.sess; d.saved = Date.now();
+    warned = false; if (ui.hrs) { d.hrs = ui.hrs; d.hrstr = ui.hrs.map(function (v) { return v == null ? '' : v; }).join(','); } if (ui.hrs) { try { var bk = JSON.parse(localStorage.getItem('kal-hrbackup') || '[]'); bk.push({ t: Date.now(), p: d.person, c: d.cond, hrs: ui.hrs }); localStorage.setItem('kal-hrbackup', JSON.stringify(bk.slice(-30))); } catch (e) { } } if (ui.setsec) d.setsec = ui.setsec; if (ui.hrsrc) d.hrsrc = ui.hrsrc; d.flags = flagsOf(d); d.sess = ui.sess; d.saved = Date.now();
     var id = ui.editId || store.newId(); $('saveBtn').disabled = true;
-    var snap = clean(d); store.save(id, snap).then(function () { resetForm(); setTab('ergebnisse'); showSaved(snap); }, function (e) { $('formMsg').textContent = 'Speichern nicht möglich (' + (e && e.code ? e.code : 'Fehler') + '). Du brauchst Schreibrechte auf dieser Seite.'; }).then(function () { $('saveBtn').disabled = false; });
+    var snap = clean(d); store.save(id, snap).then(function () { resetForm(); setTab('ergebnisse'); showSaved(snap); verifySaved(id, snap); }, function (e) { $('formMsg').textContent = 'Speichern nicht möglich (' + (e && e.code ? e.code : 'Fehler') + '). Du brauchst Schreibrechte auf dieser Seite.'; }).then(function () { $('saveBtn').disabled = false; });
+  }
+  function verifySaved(id, snap) {
+    var el = document.getElementById('svVerify'); if (!el || memMode || !dbApi) return;
+    var want = snap.hrs ? snap.hrs.filter(function (v) { return v != null; }).length : 0;
+    el.className = 'sv-where'; el.textContent = 'Prüfe, ob alles in der Datenbank angekommen ist …';
+    dbApi.doc('sessions/' + id).get().then(function (dc) {
+      var d = dc && dc.exists !== false && dc.data ? dc.data() : null;
+      if (!d) { el.className = 'sv-where warn'; el.textContent = 'Achtung: Die Messung ist in der Datenbank nicht auffindbar. Notiere die Werte und schick mir ein Foto dieser Karte.'; return; }
+      d = unpackHr(Object.assign({}, d)); var got = d.hrs ? d.hrs.filter(function (v) { return v != null; }).length : 0;
+      if (want && got < want) { el.className = 'sv-where warn'; el.textContent = 'Achtung: Pulskurve fehlt in der Datenbank (' + got + ' von ' + want + ' Punkten). Eine Kopie liegt auf diesem Handy. Schick mir ein Foto dieser Karte.'; }
+      else el.textContent = 'Geprüft: Die Datenbank hat die Messung' + (want ? ' mit ' + got + ' Pulspunkten' : '') + '.';
+    }, function () { el.className = 'sv-where warn'; el.textContent = 'Prüfung nicht möglich. Notiere die Werte sicherheitshalber.'; });
   }
   function showSaved(s) {
     var box = $('savedBox'); if (!box) return;
@@ -1370,7 +1383,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     function row(k, v, ok) { return '<div class="sv-row"><span>' + k + '</span><b class="' + (ok === false ? 'miss' : '') + '">' + v + '</b></div>'; }
     var where = memMode ? 'Nur auf diesem Gerät gespeichert, noch nicht in der gemeinsamen Datenbank' : 'In der gemeinsamen Datenbank gespeichert';
     box.innerHTML = '<div class="sv-h"><i>&#10003;</i><div><b>Gespeichert</b><span>' + esc(name(s.person)) + ' · ' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + ' · ' + s.mg + ' mg</span></div><button type="button" class="btn small" id="svX">Schließen</button></div>' +
-      '<p class="sv-where' + (memMode ? ' warn' : '') + '">' + where + '</p>' +
+      '<p class="sv-where' + (memMode ? ' warn' : '') + '">' + where + '</p><p class="sv-where" id="svVerify"></p>' +
       row('Wiederholungen', s.reps != null ? s.reps : 'fehlt', s.reps != null) +
       row('Ruhepuls', s.hr0 != null ? s.hr0 + ' bpm' : 'nicht eingetragen', s.hr0 != null) +
       row('HRV', s.rmssd != null ? s.rmssd + ' ms' : 'nicht eingetragen', s.rmssd != null) +
@@ -2113,7 +2126,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     dbApi.collection('body').onSnapshot(function (snap) { bodies = snap.docs.map(function (dc) { var d = Object.assign({}, dc.data()); d.id = dc.id; return d; }); renderAll(true); }, function () { });
     dbApi.collection('images').onSnapshot(function (snap) { imgs = {}; snap.docs.forEach(function (dc) { var d = dc.data(); if (d && d.data) imgs[dc.id] = d.data; }); renderAll(true); }, function () { });
     dbApi.collection('sessions').onSnapshot(function (snap) {
-      sessions = snap.docs.map(function (dc) { var d = Object.assign({}, dc.data()); d.id = dc.id; return d; }).filter(function (s) { return !s.beispiel; });
+      sessions = snap.docs.map(function (dc) { var d = Object.assign({}, dc.data()); d.id = dc.id; return unpackHr(d); }).filter(function (s) { return !s.beispiel; });
       if (!snap.metadata.fromCache) { ui.loaded = true; clearTimeout(timer); }
       renderAll(true);
     }, function () { ui.loaded = true; renderAll(true); });
