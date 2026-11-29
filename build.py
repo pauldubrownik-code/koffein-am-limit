@@ -19,3 +19,9 @@ out = ('<!doctype html><html lang="de"><head><meta charset="utf-8">'
        '</head><body><style>' + css + '</style>' + body + '<script>' + gh + '</script><script>' + js + '</script></body></html>')
 (r / 'index.html').write_text(out)
 print('index.html', len(out))
+# Nur-Ansicht-Variante (Malte, Lehrer): liest über den Cloudflare Worker, kann nichts ändern
+WORKER = 'https://koffein-ansicht.pauldubrownik.workers.dev/data'
+v = out.replace('href="manifest.webmanifest"', 'href="ansicht.webmanifest"').replace('content="Koffein"', 'content="Koffein Ansicht"')
+v = v.replace('<script>document.documentElement.setAttribute("data-skin","ring")</script>', '<script>document.documentElement.setAttribute("data-skin","ring");document.documentElement.classList.add("view");window.KAL_VIEW="' + WORKER + '"</script>', 1)
+(r / 'ansicht.html').write_text(v)
+print('ansicht.html', len(v))

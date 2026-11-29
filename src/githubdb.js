@@ -94,5 +94,31 @@
     };
     return api;
   }
-  window.GHDB = { create: create, getCfg: getCfg, setCfg: setCfg };
+
+  /* Nur-Ansicht: liest alle Dokumente als JSON von einem Cloudflare Worker (der Worker hält den Lese-Token). Schreiben ist ein No-op. */
+  function createViewer(url, onStatus) {
+    var docs = {}, subs = [], firstPull = false, VC = 'kal-view-cache';
+    onStatus = onStatus || function () { };
+    try { var c = JSON.parse(localStorage.getItem(VC) || 'null'); if (c && c.docs) docs = c.docs; } catch (e) { }
+    function snapDocs(col) { var pre = col + '/'; return Object.keys(docs).filter(function (k) { return k.indexOf(pre) === 0; }).map(function (k) { return { id: k.slice(pre.length), data: function () { return docs[k]; } }; }); }
+    function one(s) { if (s.col) s.cb({ docs: snapDocs(s.col), metadata: { fromCache: !firstPull } }); else s.cb({ exists: Object.prototype.hasOwnProperty.call(docs, s.path), id: s.path.split('/')[1], data: function () { return docs[s.path]; }, metadata: { fromCache: !firstPull } }); }
+    function emit() { subs.forEach(one); }
+    function sub(s) { subs.push(s); setTimeout(function () { if (subs.indexOf(s) >= 0) one(s); }, 0); return function () { subs = subs.filter(function (x) { return x !== s; }); }; }
+    function pull() {
+      return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); }).then(function (j) {
+        var changed = JSON.stringify(j.docs) !== JSON.stringify(docs); docs = j.docs || {}; var first = !firstPull; firstPull = true;
+        try { localStorage.setItem(VC, JSON.stringify({ docs: docs, at: j.at })); } catch (e) { }
+        onStatus('ok', 'Stand ' + new Date(j.at || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+        if (changed || first) emit();
+      }, function (e) { onStatus('error', 'Keine Verbindung: ' + e.message); if (!firstPull) { firstPull = true; emit(); } });
+    }
+    function docRef(path) { return { id: path.split('/')[1], set: function () { return Promise.resolve(); }, delete: function () { return Promise.resolve(); }, onSnapshot: function (cb) { return sub({ path: path, cb: cb }); } }; }
+    return {
+      doc: docRef,
+      collection: function (col) { return { doc: function (id) { return docRef(col + '/' + (id || 'x')); }, onSnapshot: function (cb) { return sub({ col: col, cb: cb }); } }; },
+      start: function () { pull(); setInterval(function () { if (!document.hidden) pull(); }, 30000); document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); }); },
+      stop: function () { }, check: function () { return Promise.resolve({}); }
+    };
+  }
+  window.GHDB = { create: create, createViewer: createViewer, getCfg: getCfg, setCfg: setCfg };
 })();

@@ -1234,7 +1234,7 @@
     if (t === 'regeln') { ui.ws = 'regeln'; t = 'wissen'; }
     ui.tab = t; document.body.setAttribute('data-tab', t);
     TABS.forEach(function (k) { $('v-' + k).hidden = k !== t; });
-    $('bnav').style.setProperty('--i', TABS.indexOf(t));
+    $('bnav').style.setProperty('--i', (window.KAL_VIEW ? ['start', 'ergebnisse', 'wissen'] : TABS).indexOf(t));
     var vv = $('v-' + t); vv.classList.remove('vin'); void vv.offsetWidth; vv.classList.add('vin');
     Array.prototype.forEach.call(document.querySelectorAll('#bnav button'), function (b) { if (b.getAttribute('data-tab') === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     try { history.replaceState(null, '', '#' + t); } catch (e) { }
@@ -1374,6 +1374,11 @@
     }, function () { ui.loaded = true; renderAll(true); });
   }
   function connect() {
+    if (window.KAL_VIEW) {
+      dbApi = GHDB.createViewer(window.KAL_VIEW, function (st, msg) { ui.sync = st; var el = $('viewMsg'); if (el) el.textContent = msg; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-hyp]'), function (el) { el.readOnly = true; });
+      $('viewBar').hidden = false; attach(); dbApi.start(); return;
+    }
     if (!window.claude || !window.claude.use) {
       var g = window.GHDB && GHDB.getCfg();
       if (g) { dbApi = GHDB.create(g, function (st, msg) { var el = $('ghMsg'); if (el) el.textContent = msg; ui.sync = st; }); attach(); dbApi.start(); return; }

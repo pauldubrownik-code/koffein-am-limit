@@ -386,6 +386,14 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
 .tt-u { font: 600 20px var(--f-body); color: var(--ink2); }
 .tt-ok { color: var(--accent2, #2fd3c0); font: 800 22px var(--f-body); }
 .tt-bad { color: var(--accent); font: 800 22px var(--f-body); }
+
+/* Nur-Ansicht (ansicht.html): keine Eingabe, nur Ergebnisse */
+html.view nav.bottom button[data-tab="messen"], html.view nav.bottom button[data-tab="koerper"], html.view #ghCard, html.view .panel:has(#nextSess), html.view details.card:has(#cfgBox), html.view [data-edit], html.view [data-del], html.view [data-bdel], html.view #savedBox { display: none !important; }
+html.view nav.bottom { grid-template-columns: repeat(3, 1fr); }
+html.view nav.bottom::before { width: calc((100% - 12px) / 3); }
+html.view [data-hyp] { pointer-events: none; }
+.viewbar { margin: 0 0 12px; padding: 8px 14px; border-radius: 999px; background: var(--surface2); color: var(--ink2); font: 600 13px var(--f-body); display: flex; gap: 8px; align-items: center; }
+.viewbar::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--teal, #2ec4b6); }
 </style>
 <div class="wrap">
   <header class="hero">
@@ -397,6 +405,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     <div class="cd"><b id="cdNum">–</b><span id="cdLbl">Trainingstage</span></div>
   </header>
   <div id="banners"></div>
+  <div class="viewbar" id="viewBar" hidden><span>Nur ansehen</span><span id="viewMsg"></span></div>
 
   <!-- START -->
   <section id="v-start" class="stack">
@@ -778,7 +787,33 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     };
     return api;
   }
-  window.GHDB = { create: create, getCfg: getCfg, setCfg: setCfg };
+
+  /* Nur-Ansicht: liest alle Dokumente als JSON von einem Cloudflare Worker (der Worker hält den Lese-Token). Schreiben ist ein No-op. */
+  function createViewer(url, onStatus) {
+    var docs = {}, subs = [], firstPull = false, VC = 'kal-view-cache';
+    onStatus = onStatus || function () { };
+    try { var c = JSON.parse(localStorage.getItem(VC) || 'null'); if (c && c.docs) docs = c.docs; } catch (e) { }
+    function snapDocs(col) { var pre = col + '/'; return Object.keys(docs).filter(function (k) { return k.indexOf(pre) === 0; }).map(function (k) { return { id: k.slice(pre.length), data: function () { return docs[k]; } }; }); }
+    function one(s) { if (s.col) s.cb({ docs: snapDocs(s.col), metadata: { fromCache: !firstPull } }); else s.cb({ exists: Object.prototype.hasOwnProperty.call(docs, s.path), id: s.path.split('/')[1], data: function () { return docs[s.path]; }, metadata: { fromCache: !firstPull } }); }
+    function emit() { subs.forEach(one); }
+    function sub(s) { subs.push(s); setTimeout(function () { if (subs.indexOf(s) >= 0) one(s); }, 0); return function () { subs = subs.filter(function (x) { return x !== s; }); }; }
+    function pull() {
+      return fetch(url, { cache: 'no-store' }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || ('HTTP ' + r.status)); return j; }); }).then(function (j) {
+        var changed = JSON.stringify(j.docs) !== JSON.stringify(docs); docs = j.docs || {}; var first = !firstPull; firstPull = true;
+        try { localStorage.setItem(VC, JSON.stringify({ docs: docs, at: j.at })); } catch (e) { }
+        onStatus('ok', 'Stand ' + new Date(j.at || Date.now()).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+        if (changed || first) emit();
+      }, function (e) { onStatus('error', 'Keine Verbindung: ' + e.message); if (!firstPull) { firstPull = true; emit(); } });
+    }
+    function docRef(path) { return { id: path.split('/')[1], set: function () { return Promise.resolve(); }, delete: function () { return Promise.resolve(); }, onSnapshot: function (cb) { return sub({ path: path, cb: cb }); } }; }
+    return {
+      doc: docRef,
+      collection: function (col) { return { doc: function (id) { return docRef(col + '/' + (id || 'x')); }, onSnapshot: function (cb) { return sub({ col: col, cb: cb }); } }; },
+      start: function () { pull(); setInterval(function () { if (!document.hidden) pull(); }, 30000); document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); }); },
+      stop: function () { }, check: function () { return Promise.resolve({}); }
+    };
+  }
+  window.GHDB = { create: create, createViewer: createViewer, getCfg: getCfg, setCfg: setCfg };
 })();
 </script><script>(function () {
   'use strict';
@@ -2016,7 +2051,7 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     if (t === 'regeln') { ui.ws = 'regeln'; t = 'wissen'; }
     ui.tab = t; document.body.setAttribute('data-tab', t);
     TABS.forEach(function (k) { $('v-' + k).hidden = k !== t; });
-    $('bnav').style.setProperty('--i', TABS.indexOf(t));
+    $('bnav').style.setProperty('--i', (window.KAL_VIEW ? ['start', 'ergebnisse', 'wissen'] : TABS).indexOf(t));
     var vv = $('v-' + t); vv.classList.remove('vin'); void vv.offsetWidth; vv.classList.add('vin');
     Array.prototype.forEach.call(document.querySelectorAll('#bnav button'), function (b) { if (b.getAttribute('data-tab') === t) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     try { history.replaceState(null, '', '#' + t); } catch (e) { }
@@ -2156,6 +2191,11 @@ svg.chart g.lol { animation: lolin 420ms var(--ease-out, ease-out) both; animati
     }, function () { ui.loaded = true; renderAll(true); });
   }
   function connect() {
+    if (window.KAL_VIEW) {
+      dbApi = GHDB.createViewer(window.KAL_VIEW, function (st, msg) { ui.sync = st; var el = $('viewMsg'); if (el) el.textContent = msg; });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-hyp]'), function (el) { el.readOnly = true; });
+      $('viewBar').hidden = false; attach(); dbApi.start(); return;
+    }
     if (!window.claude || !window.claude.use) {
       var g = window.GHDB && GHDB.getCfg();
       if (g) { dbApi = GHDB.create(g, function (st, msg) { var el = $('ghMsg'); if (el) el.textContent = msg; ui.sync = st; }); attach(); dbApi.start(); return; }
