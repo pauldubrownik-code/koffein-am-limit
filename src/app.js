@@ -665,7 +665,7 @@
   function pReady() { setPill(); }
   function setPill() { var e = $('setPill'); if (!e) return; e.className = 'pill ' + (P.on ? 'ok' : 'ex'); e.textContent = P.on ? (P.demo ? 'Probelauf' : 'Gurt verbunden') : 'Kein Gurt: nur Stoppuhr'; }
   function connectBT() {
-    if (!navigator.bluetooth) { pStatus('nicht möglich', 'warn'); pMsg('Bluetooth ist in dieser Ansicht nicht verfügbar. Öffne die Seite im Browser Bluefy oder trage die Pulswerte von Hand ein. Zum Zeigen geht der Demo-Puls.' + diag()); return; }
+    if (!navigator.bluetooth) { pStatus('nicht möglich', 'warn'); pMsg('Bluetooth ist in dieser Ansicht nicht verfügbar. Öffne die Seite im Browser Bluefy oder trage die Pulswerte von Hand ein.' + diag()); return; }
     pStatus('suche …'); pMsg('Wähle deinen Polar H10 in der Liste. Schließe vorher die Polar-Apps.');
     navigator.bluetooth.requestDevice({ filters: [{ services: ['heart_rate'] }], optionalServices: ['battery_service'] }).then(function (d) {
       P.dev = d; d.addEventListener('gattserverdisconnected', function () { P.on = false; pStatus('getrennt', 'warn'); pReady(); }); return d.gatt.connect();
