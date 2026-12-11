@@ -836,17 +836,17 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
     'energy': { label: 'Energy Drink: Monster 500 ml oder 2× Red Bull 250 ml', short: 'Energy', mg: 160, group: 'energy', prod: 'energy' },
     't200':   { label: 'ProFuel-Tablette, 1 Stück', short: 'Tab 200', mg: 200, group: 'tablette', prod: 'profuel' },
     't300':   { label: 'ProFuel-Tabletten, 1,5 Stück', short: 'Tab 300', mg: 300, group: 'tablette', prod: 'profuel' },
-    'o150':   { label: 'Origin Pre-Workout, ½ Portion', short: 'Origin ½', mg: 150, group: 'booster', prod: 'origin' },
-    'o300':   { label: 'Origin Pre-Workout, 1 Portion', short: 'Origin 1', mg: 300, group: 'booster', prod: 'origin' },
+    'o150':   { label: 'Booster (MyProtein Origin Pre-Workout), ½ Portion', short: 'Booster ½', mg: 150, group: 'booster', prod: 'origin' },
+    'o300':   { label: 'Booster (MyProtein Origin Pre-Workout), 1 Portion', short: 'Booster 1', mg: 300, group: 'booster', prod: 'origin' },
     'sonst':  { label: 'Sonstiges (in Notiz erklären)', short: 'Sonst.', mg: null, group: 'sonst' }
   };
-  var GROUP_LABEL = { 'null': 'Nullrunde', kaffee: 'Kaffee', energy: 'Energy Drink', tablette: 'Tablette', booster: 'Booster (Origin)', sonst: 'Sonstiges' };
+  var GROUP_LABEL = { 'null': 'Nullrunde', kaffee: 'Kaffee', energy: 'Energy Drink', tablette: 'Tablette', booster: 'Booster', sonst: 'Sonstiges' };
   var COND_ORDER = ['kaffee', 'energy', 't200', 'o150', 't300', 'o300'];
   var PLAN_DATES = ['2026-11-06', '2026-11-10', '2026-11-13', '2026-11-17', '2026-11-20', '2026-11-24', '2026-11-27', '2026-11-29'];
   var DEF_HYP = {
     h1: 'Mit mehr Koffein steigen die Wiederholungen zuerst um etwa 1 bis 3 gegenüber der Nullrunde und flachen dann ab. Bei Malte (64 kg) erwarten wir den Höhepunkt früher, weil dieselbe Menge bei ihm mehr mg pro kg ausmacht (200 mg sind 3,1 mg/kg). Paul (91 kg) braucht mehr, 200 mg sind nur 2,2 mg/kg.',
     h2: 'Pro Milligramm wirkt Koffein aus Kaffee, Energy Drink und Tablette ähnlich. Energy könnte durch Zucker und Taurin minimal mehr bringen, das ist bei zwei Personen aber kaum vom Rauschen zu trennen. Die Tablette liefert die sauberste Dosis.',
-    h3: 'Origin (1 Portion, 300 mg Koffein) gegen die Tablette mit 300 mg: höchstens 0 bis 1 Wiederholung mehr, denn die weiteren Inhaltsstoffe (Citrullin, Beta-Alanin) wirken eher über mehrere Sätze. Mehr Pre-Workout bringt oberhalb von etwa 3 bis 4 mg/kg kaum noch etwas, eher Zittern und Unruhe.',
+    h3: 'Booster (1 Portion, 300 mg Koffein) gegen die Tablette mit 300 mg: höchstens 0 bis 1 Wiederholung mehr, denn die weiteren Inhaltsstoffe (Citrullin, Beta-Alanin) wirken eher über mehrere Sätze. Mehr Pre-Workout bringt oberhalb von etwa 3 bis 4 mg/kg kaum noch etwas, eher Zittern und Unruhe.',
     deutung: 'Stand nach Sitzung 3: Paul 10, 12, 13 Wiederholungen, Malte 10, 11, 12. Beide steigen mit der Dosis um 2 bis 3. Mögliche Erklärung: Koffein senkt die gefühlte Anstrengung und hält die Muskelansteuerung länger hoch. Gegenerklärungen: Wir wissen, wann wir Koffein nehmen (kein Placebo, Erwartung wirkt mit), Lerneffekt durch dritte Messung in kurzer Zeit, Tagesform, feste Reihenfolge. Erst die zweite Nullrunde in Sitzung 8 zeigt, wie viel davon Lerneffekt ist.'
   };
 
@@ -1065,9 +1065,9 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
     [0, 1].forEach(function (p) {
       var o = condMean(p, 'o300'), t = condMean(p, 't300'), n = noise(p);
       var line;
-      if (o == null || t == null) line = '<span class="hint">Es fehlt Origin 1 Portion oder die Tablette 300 mg.</span>';
+      if (o == null || t == null) line = '<span class="hint">Es fehlt Booster 1 Portion oder die Tablette 300 mg.</span>';
       else { any = true; var d = o - t; line = '<span class="mono big">' + (d > 0 ? '+' : '') + fmt(d, 1) + ' Wdh.</span> ' + (n != null ? (Math.abs(d) <= n / 2 ? pill('ex', 'im Rauschen') : d > 0 ? pill('ok', 'Booster vorn') : pill('warn', 'Tablette vorn')) : pill('ex', 'Rauschmaß fehlt')); }
-      h += '<div><b style="color:' + pcolor(p) + '">' + esc(name(p)) + '</b>: Origin 1 Portion minus Tablette 300 mg<br>' + line + '</div>';
+      h += '<div><b style="color:' + pcolor(p) + '">' + esc(name(p)) + '</b>: Booster 1 Portion minus Tablette 300 mg<br>' + line + '</div>';
     });
     $('vsBox').innerHTML = h + '</div>' + (any ? '' : '');
   }
@@ -1186,7 +1186,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
       var t2 = condMean(p, 't200'), t3 = condMean(p, 't300');
       if (t2 != null && t3 != null && n != null) li.push(who + ': Von 200 auf 300 mg ' + (Math.abs(t3 - t2) <= n / 2 ? 'liegt der Unterschied (' + fmt(t3 - t2, 1) + ') im Rauschen. Kein Beleg für mehr.' : (t3 > t2 ? 'steigen die Wiederholungen weiter.' : 'sinken die Wiederholungen: ein möglicher Umkehr-Effekt.')));
       var o1 = condMean(p, 'o150'), o3 = condMean(p, 'o300');
-      if (o1 != null && o3 != null && n != null) li.push(who + ': Origin ½ gegen 1 Portion ' + (Math.abs(o3 - o1) <= n / 2 ? 'liegt im Rauschen. Mehr Booster brachte hier nichts.' : (o3 > o1 ? 'mehr Booster, mehr Wiederholungen.' : 'mehr Booster, weniger Wiederholungen.')));
+      if (o1 != null && o3 != null && n != null) li.push(who + ': Booster ½ gegen 1 Portion ' + (Math.abs(o3 - o1) <= n / 2 ? 'liegt im Rauschen. Mehr Booster brachte hier nichts.' : (o3 > o1 ? 'mehr Booster, mehr Wiederholungen.' : 'mehr Booster, weniger Wiederholungen.')));
     });
     if (!li.length) li.push('Sobald Messungen da sind, erscheinen hier Lesehilfen für die Deutung.');
     $('deutung').innerHTML = '<ul class="read">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul><p class="hint">Mit zwei Personen und je einer Messung pro Stufe sind das Hinweise, keine Beweise. Ohne Placebo kann auch Erwartung mitspielen. Schreibt jede Deutung mit mindestens einer Gegenerklärung auf.</p>';
@@ -1198,7 +1198,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
       ['kaffee', 'energy', 't200', 't300'].forEach(function (c) { var m = condMean(p, c); if (m != null && (best == null || m > best)) { best = m; bc = c; } });
       if (b && best != null) li.push('<b style="color:' + pcolor(p) + '">' + esc(name(p)) + '</b>: bester Wert mit reinem Koffein (' + esc(CONDS[bc].short) + ') ' + (best / b - 1 >= 0 ? '+' : '') + fmt((best / b - 1) * 100, 0) + ' % gegenüber der Nullrunde.');
       var o = condMean(p, 'o300'), t = condMean(p, 't300');
-      if (o != null && t != null) li.push('<b style="color:' + pcolor(p) + '">' + esc(name(p)) + '</b>: Origin ' + (o > t ? 'vor' : o < t ? 'hinter' : 'gleich mit') + ' der Tablette (' + fmt(o, 1) + ' gegen ' + fmt(t, 1) + ' Wdh.). Kruszewski 2022 fand in der Studie: mehr Wiederholungen nach reinem Koffein als nach dem Booster.');
+      if (o != null && t != null) li.push('<b style="color:' + pcolor(p) + '">' + esc(name(p)) + '</b>: Booster ' + (o > t ? 'vor' : o < t ? 'hinter' : 'gleich mit') + ' der Tablette (' + fmt(o, 1) + ' gegen ' + fmt(t, 1) + ' Wdh.). Kruszewski 2022 fand in der Studie: mehr Wiederholungen nach reinem Koffein als nach dem Booster.');
     });
     li.push('Vergleichswerte aus der Literatur: Eine Zusammenfassung vieler Studien fand für Oberkörperkraft einen kleinen Effekt (Grgic 2018, SMD 0,21). Eine Studie mit 3, 6 und 9 mg/kg fand beim Bankdrücken bei Koffein-Gewöhnten keinen signifikanten Effekt (Nutrients 2019). Erwartet also: ein kleiner, schwankender Effekt, kein großer Sprung.');
     $('vsStudies').innerHTML = '<ul class="read">' + li.map(function (t) { return '<li>' + t + '</li>'; }).join('') + '</ul><p class="hint">Details und Zitate unter Wissen, Studien.</p>';
@@ -1287,7 +1287,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
     var pc = planConds();
     var RQ = [
       { k: 'F1', t: 'Steigt die Leistung mit dem Koffein?', how: 'Alle Dosen von 0 bis 300 mg als Kurve.', c: ['null', 'kaffee', 'energy', 't200', 'o150', 't300', 'o300'] },
-      { k: 'F2', t: 'Booster oder reine Tablette?', how: 'Gleiche Dosis, anderes Produkt: Tab 300 gegen Origin 1 (je 300 mg).', c: ['t300', 'o300'] },
+      { k: 'F2', t: 'Booster oder reine Tablette?', how: 'Gleiche Dosis, anderes Produkt: Tab 300 gegen Booster 1 (je 300 mg).', c: ['t300', 'o300'] },
       { k: 'F3', t: 'Wo hört der Effekt auf?', how: 'Hohe Dosen: bringt 300 mg noch mehr als 200 mg?', c: ['t200', 't300', 'o300'] }
     ];
     function rq(c) { return RQ.filter(function (q) { return q.c.indexOf(c) >= 0; }).map(function (q) { return q.k; }); }
@@ -1302,7 +1302,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
     var h = '<div class="pn-legend">' + RQ.map(function (q) {
       var nums = pc.map(function (c, i) { return q.c.indexOf(c) >= 0 ? '<u class="' + (done(0, i) && done(1, i) ? 'd' : '') + '">' + (i + 1) + '</u>' : ''; }).join('');
       return '<div class="pn-lq"><b>' + q.k + '</b><div><span class="t">' + q.t + '</span><span class="how">' + q.how + '</span><span class="nums">Sitzung ' + nums + '</span></div></div>';
-    }).join('') + '</div><details class="pn-why"><summary>Warum diese Reihenfolge?</summary><p>Nullrunde zuerst und am Ende: Sie ist der Vergleichswert, und die zweite zeigt, ob wir nur besser geworden oder müde sind. Dosen steigen von klein nach groß: Wir tasten uns vorsichtig an die Grenze (400 mg) heran. Origin ½ liegt zwischen den Tabletten, damit Produkt und Dosis sich nicht gleichzeitig ändern. Schwäche: Weil die Dosis mit der Zeit steigt, mischt sich Trainingsfortschritt in den Effekt. Deshalb die zweite Nullrunde und das Rauschen unter Ergebnisse.</p></details><div class="pn-list">';
+    }).join('') + '</div><details class="pn-why"><summary>Warum diese Reihenfolge?</summary><p>Nullrunde zuerst und am Ende: Sie ist der Vergleichswert, und die zweite zeigt, ob wir nur besser geworden oder müde sind. Dosen steigen von klein nach groß: Wir tasten uns vorsichtig an die Grenze (400 mg) heran. Booster ½ liegt zwischen den Tabletten, damit Produkt und Dosis sich nicht gleichzeitig ändern. Schwäche: Weil die Dosis mit der Zeit steigt, mischt sich Trainingsfortschritt in den Effekt. Deshalb die zweite Nullrunde und das Rauschen unter Ergebnisse.</p></details><div class="pn-list">';
     pc.forEach(function (c, i) {
       var fin = open.indexOf(i) < 0, k = open.indexOf(i), mg = CONDS[c].mg, now = k === 0;
       var tags = '<span class="pn-tags">' + rq(c).map(function (x) { return '<i>' + x + '</i>'; }).join('') + '</span>';
@@ -1366,7 +1366,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
     $('doseCheck').innerHTML = pill(s.st, s.st === 'ok' ? 'im Rahmen' : s.st === 'bad' ? 'zu hoch' : 'prüfen') + ' ' + esc(s.txt) + (d.mg != null && kg ? ' Testdosis allein: <span class="mono">' + fmt(d.mg / kg, 2) + ' mg/kg</span>.' : '');
     var c = CONDS[d.cond], hint = '';
     if (c && c.prod === 'profuel' && d.cond === 't300') hint = 'Achtung: Auf der ProFuel-Packung steht „Täglich eine Tablette“. 1,5 Tabletten (300 mg) liegen über dieser Herstellerangabe, aber unter der EFSA-Grenze von 400 mg pro Tag. Sprecht das vorher mit Eltern oder Lehrkraft ab.';
-    if (c && c.prod === 'origin') hint = 'Origin: Portion mit der Waage abmessen, immer dieselbe Menge. Kribbeln im Gesicht ist normal (Beta-Alanin).';
+    if (c && c.prod === 'origin') hint = 'Booster: Portion mit der Waage abmessen, immer dieselbe Menge. Kribbeln im Gesicht ist normal (Beta-Alanin).';
     if (c && c.prod === 'kaffee') hint = 'Kaffee schwankt stark im Koffeingehalt. 100 mg sind eine Schätzung. Immer dieselbe Sorte und Menge nehmen.';
     $('prodHint').textContent = hint;
     var rm = cfg.rm1[d.person]; $('loadHint').textContent = rm ? '70 % von ' + fmt(rm, 1) + ' kg Maximum sind ' + fmt(rm * 0.7, 1) + ' kg.' : 'Trage unter Start, Probanden das Maximum (1RM) ein, dann wird das Gewicht vorgeschlagen.';
@@ -1756,7 +1756,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
       '<div class="panel"><h2>Genau diese Produkte</h2><p>Beide kaufen und nehmen <b>dasselbe Produkt in derselben Menge</b>. So bleiben die Dosen gleich. Die Bedingung steht in der App immer dabei.</p></div>' +
       card({ key: 'profuel', role: 'Koffein pur · Tablette', name: 'ProFuel Koffein-Tabletten 200 mg', size: '365 Tabletten, 100 % vegan, mit Kerbe', img: '<img alt="Dose ProFuel Koffein-Tabletten" src="' + IMG_PROFUEL + '">', mg: '200 und 300', mgNum: 200,
         ingr: 'Koffein (200 mg pro Tablette), Füllstoff mikrokristalline Cellulose, Trennmittel (Magnesiumsalze der Speisefettsäuren). Mehr ist nicht drin.', note: 'Test: 1 Tablette (200 mg) und 1,5 Tabletten (300 mg). Auf der Packung steht „Täglich eine Tablette“. 1,5 Tabletten liegen darüber, aber unter der EFSA-Grenze von 400 mg pro Tag. Vorher mit Eltern oder Lehrkraft absprechen.' }) +
-      card({ key: 'origin', role: 'Booster', name: 'MyProtein Origin Pre-Workout, Strawberry Laces', size: 'Pulver, 1 Portion = 300 mg Koffein', img: '<img alt="Dose MyProtein Origin Pre-Workout" src="' + IMG_ORIGIN + '">', mg: '150 und 300', mgNum: 300,
+      card({ key: 'origin', role: 'Booster', name: 'MyProtein Booster (MyProtein Origin Pre-Workout), Strawberry Laces', size: 'Pulver, 1 Portion = 300 mg Koffein', img: '<img alt="Dose MyProtein Booster (MyProtein Origin Pre-Workout)" src="' + IMG_ORIGIN + '">', mg: '150 und 300', mgNum: 300,
         ingr: '300 mg Koffein, 8,0 g L-Citrullin-DL-Malat, 3,5 g Beta-Alanin, dazu laut Herstellerseite u. a. rund 4 g Arginin (AAKG) und rund 250 mg L-Theanin.', note: 'Test: ½ Portion (150 mg) und 1 Portion (300 mg). Zahlen stammen von der Produktseite der EU-Variante. Prüft sie auf eurem Etikett. Beta-Alanin macht Kribbeln im Gesicht, das ist harmlos. Mehr als 1 Portion ist tabu: 450 mg wären über der Tagesgrenze.' }) +
       card({ key: 'energy', role: 'Energy Drink', name: 'Monster Energy 500 ml, oder 2× Red Bull 250 ml', size: 'Beide 32 mg Koffein pro 100 ml', img: canSVG('#1f6f5a', '#0d2236', '500 ml'), mg: '160', mgNum: 160,
         ingr: 'Wasser, Zucker, Kohlensäure, Taurin, Koffein und weitere Zusätze. Red Bull: 80 mg pro 250-ml-Dose, Monster: 160 mg pro 500-ml-Dose (Hersteller- und Verbraucherzentrale-Angaben).', note: 'Entscheidet euch für EIN Produkt und bleibt dabei. Tippe links auf „Eigenes Foto einfügen“ für das Originalbild. Der Zucker kann den Test beeinflussen: vorher gleich essen.' }) +
@@ -1766,7 +1766,7 @@ html.view:not(.probe) .xstage, html.view:not(.probe) #setBox, html.view:not(.pro
   var STUDIES = [
     { t: 'Kruszewski et al. 2022', j: 'Nutrients 2022 · Single-blind Cross-over, 15 Männer mit Krafttraining', url: 'https://pubmed.ncbi.nlm.nih.gov/35565718/', role: 'Grundstudie für unsere Frage 2',
       q: [['Bench press repetition volume was greater after anhydrous caffeine than MIPS supplementation', 'Beim Bankdrücken schafften die Männer nach reinem Koffein mehr Wiederholungen als nach dem Multi-Zutaten-Booster.'], ['These results indicate that MIPS supplementation is less ergogenic and cost effective than caffeine alone.', 'Der Booster ist weniger leistungsfördernd und weniger preiswert als Koffein allein.']],
-      so: 'Genau unsere Frage: Booster gegen Koffein. Wir prüfen, ob es bei uns auch so ausfällt (Origin 1 Portion gegen Tablette 300 mg).' },
+      so: 'Genau unsere Frage: Booster gegen Koffein. Wir prüfen, ob es bei uns auch so ausfällt (Booster 1 Portion gegen Tablette 300 mg).' },
     { t: 'Grgic et al. 2018', j: 'J Int Soc Sports Nutr 15:11 · Auswertung vieler Studien', url: 'https://pubmed.ncbi.nlm.nih.gov/29527137/', role: 'Was ist im Mittel zu erwarten?',
       q: [['Caffeine ingestion improved both strength (SMD = 0.20; 95% confidence interval [CI]: 0.03, 0.36; p = 0.023)', 'Koffein verbesserte die Kraft, ein kleiner Effekt (0,20).'], ['significant ergogenic effects of caffeine ingestion on maximal muscle strength of upper body and muscle power', 'Deutliche Wirkung auf die maximale Kraft des Oberkörpers und auf die Schnellkraft.']],
       so: 'Der erwartete Effekt ist klein. Bei zwei Personen kann er im Rauschen untergehen. Das ist kein Fehler im Versuch.' },
