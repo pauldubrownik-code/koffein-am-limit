@@ -44,7 +44,7 @@
 
   /* ---------- Zustand ---------- */
   var cfg = { names: ['Malte', 'Paul'], kg: [null, null], rm1: [null, null], u18: [false, false], order: COND_ORDER.slice(), hyp: DEF_HYP, prep: {} };
-  var sessions = [], bodies = [], imgs = {};
+  var sessions = [], bodies = [], imgs = {}, probeList = [];
   var ui = { bm: 'kg', bdelArm: null, sess: null, tab: 'start', ws: 'produkte', person: 'both', y: 'reps', x: 'mgkg', step: 0, editId: null, loaded: false, clean: false, delArm: null, pres: false };
   var dbApi = null, downloadsApi = null, memMode = false, standalone = false, cfgTimer = null, hypTimer = null, warned = false;
 
@@ -69,7 +69,7 @@
   function dateDE(iso) { if (!iso) return '–'; var p = iso.split('-'); return p[2] + '.' + p[1] + '.'; }
   function dayDE(iso) { var d = new Date(iso + 'T12:00:00'); return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + ' ' + dateDE(iso); }
   function use(s) { return !ui.clean || !(s.flags && s.flags.length); }
-  function usable() { return sessions.filter(use); }
+  function usable() { return sessions.filter(function (s) { return !s.probe && use(s); }); }
   function baseline(p) { return mean(usable().filter(function (s) { return s.person === p && s.cond === 'null' && s.reps != null; }).map(function (s) { return s.reps; })); }
   function noise(p) { var r = usable().filter(function (s) { return s.person === p && s.cond === 'null' && s.reps != null; }).map(function (s) { return s.reps; }); return r.length >= 2 ? Math.max.apply(null, r) - Math.min.apply(null, r) : null; }
   function condMean(p, c) { return mean(usable().filter(function (s) { return s.person === p && s.cond === c && s.reps != null; }).map(function (s) { return s.reps; })); }
@@ -97,7 +97,7 @@
   var LS = 'koffein-kurve-v2';
   function lsRead() { try { var o = JSON.parse(localStorage.getItem(LS) || 'null'); if (o) { sessions = o.sessions || []; bodies = o.bodies || []; if (o.cfg) cfg = Object.assign({ prep: {} }, o.cfg); } } catch (e) { }
     try { imgs = JSON.parse(localStorage.getItem(LS + '-img') || '{}') || {}; } catch (e) { } }
-  function lsWrite() { try { localStorage.setItem(LS, JSON.stringify({ sessions: sessions, bodies: bodies, cfg: cfg })); } catch (e) { }
+  function lsWrite() { try { localStorage.setItem(LS, JSON.stringify({ sessions: sessions.filter(function (s) { return !s.probe; }), bodies: bodies, cfg: cfg })); } catch (e) { }
     try { localStorage.setItem(LS + '-img', JSON.stringify(imgs)); } catch (e) { } }
   var store = {
     save: function (id, data) {
@@ -278,11 +278,11 @@
     }).join('') + '</svg>';
   }
   function renderHr() {
-    var list = usable().filter(function (s) { return s.hrs && s.hrs.length > 1 && (ui.person === 'both' || s.person === ui.person); }).sort(function (a, b) { return (a.date + (a.uhr || '') + a.saved) < (b.date + (b.uhr || '') + b.saved) ? -1 : 1; }), box = $('hrBox');
+    var list = sessions.filter(function (s) { return s.probe || use(s); }).filter(function (s) { return s.hrs && s.hrs.length > 1 && (ui.person === 'both' || s.person === ui.person); }).sort(function (a, b) { return (a.date + (a.uhr || '') + a.saved) < (b.date + (b.uhr || '') + b.saved) ? -1 : 1; }), box = $('hrBox');
     if (!list.length) { box.innerHTML = '<div class="empty" style="grid-column:1/-1">Noch keine Pulsverläufe. Sie erscheinen hier, sobald eine Messung mit Gurt gespeichert ist.</div>'; return; }
     var lo = 1e9, hi = 0, n = 0; list.forEach(function (s) { s.hrs.forEach(function (v) { if (v == null) return; lo = Math.min(lo, v); hi = Math.max(hi, v); }); n = Math.max(n, s.hrs.length); });
     lo = Math.floor(lo / 10) * 10 - 5; hi = Math.ceil(hi / 10) * 10 + 5;
-    function lab(s) { var c = CONDS[s.cond]; return name(s.person) + ' ' + dateDE(s.date).slice(0, 6) + ' ' + (c ? c.short : s.cond); }
+    function lab(s) { var c = CONDS[s.cond]; return (s.probe ? 'PROBELAUF · ' : '') + name(s.person) + ' ' + dateDE(s.date).slice(0, 6) + ' ' + (c ? c.short : s.cond); }
     var html = '';
     if (list.length > 1) {
       html += '<div class="stat" style="padding:12px;grid-column:1/-1"><b style="font:600 15px var(--f-body);letter-spacing:0">Alle Sätze übereinander</b><span style="display:block;margin-bottom:4px">Gleiche Skala. Ein Satz pro Linie, Farbe gleich Person.</span>' +
@@ -396,7 +396,7 @@
     var h = '<table><thead><tr><th>Datum</th><th>Wer</th><th>Bedingung</th><th class="num">mg</th><th class="num">mg/kg</th><th class="num">Wdh.</th><th class="num">RPE</th><th class="num">Puls max</th><th>Hinweis</th><th></th></tr></thead><tbody>';
     rows.forEach(function (s) {
       var armed = ui.delArm === s.id;
-      h += '<tr><td class="mono">' + dateDE(s.date) + '</td><td><i class="dot" style="background:' + pcolor(s.person) + '"></i> ' + esc(name(s.person)) + '</td><td>' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + '' + '</td><td class="num">' + fmt(s.mg, 0) + '</td><td class="num">' + fmt(mgkg(s), 2) + '</td><td class="num"><b>' + fmt(s.reps, 0) + '</b></td><td class="num">' + fmt(s.rpe, 1) + '</td><td class="num">' + fmt(s.hrmax, 0) + '</td><td>' + (s.flags && s.flags.length ? pill('warn', esc(s.flags.join(', '))) + ' ' : '') + esc(s.notes || '') + '</td><td style="white-space:nowrap"><button class="btn small" data-edit="' + s.id + '" type="button">Ändern</button> <button class="btn small danger" data-del="' + s.id + '" type="button">' + (armed ? 'Wirklich löschen?' : 'Löschen') + '</button></td></tr>';
+      h += '<tr><td class="mono">' + dateDE(s.date) + '</td><td><i class="dot" style="background:' + pcolor(s.person) + '"></i> ' + esc(name(s.person)) + '</td><td>' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + (s.probe ? ' ' + pill('warn', 'Probelauf') : '') + '</td><td class="num">' + fmt(s.mg, 0) + '</td><td class="num">' + fmt(mgkg(s), 2) + '</td><td class="num"><b>' + fmt(s.reps, 0) + '</b></td><td class="num">' + fmt(s.rpe, 1) + '</td><td class="num">' + fmt(s.hrmax, 0) + '</td><td>' + (s.flags && s.flags.length ? pill('warn', esc(s.flags.join(', '))) + ' ' : '') + esc(s.notes || '') + '</td><td style="white-space:nowrap">' + (s.probe ? '<span class="mono" style="font-size:12px">nicht in der Datenbank</span>' : '<button class="btn small" data-edit="' + s.id + '" type="button">Ändern</button> <button class="btn small danger" data-del="' + s.id + '" type="button">' + (armed ? 'Wirklich löschen?' : 'Löschen') + '</button>') + '</td></tr>';
     });
     $('tableBox').innerHTML = h + '</tbody></table>';
   }
@@ -404,7 +404,7 @@
     var head = ['Datum', 'Uhrzeit', 'Proband', 'Bedingung', 'Koffein_mg', 'Koerpergewicht_kg', 'mg_pro_kg', 'Wartezeit_min', 'Wiederholungen', 'Last_kg', 'RPE', 'Schlaf_3Naechte_h', 'Schlaf_2Naechte_h', 'Schlaf_letzte_Nacht_h', 'Mahlzeit', 'Anderes_Koffein_mg', 'Puls_Ruhe', 'HRV_RMSSD', 'Puls_max', 'Puls_Mittel_Satz', 'Puls_Abfall_1min', 'RR_sys_vor', 'RR_dia_vor', 'RR_sys_nach_Satz', 'RR_dia_nach_Satz', 'RR_sys_60', 'RR_dia_60', 'Abweichungen', 'Notiz', 'Demo'];
     var f = function (v) { if (v == null) return ''; if (typeof v === 'number') return String(v).replace('.', ','); return '"' + String(v).replace(/"/g, '""') + '"'; };
     var lines = [head.join(';')];
-    sessions.slice().sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }).forEach(function (s) {
+    sessions.filter(function (s) { return !s.probe; }).sort(function (a, b) { return (a.date || '').localeCompare(b.date || ''); }).forEach(function (s) {
       lines.push([s.date, s.uhr, name(s.person), CONDS[s.cond] ? CONDS[s.cond].label : s.cond, s.mg, kgOf(s), mgkg(s) != null ? Math.round(mgkg(s) * 100) / 100 : null, s.wait, s.reps, s.load, s.rpe, s.s3, s.s2, s.s1, s.meal, s.extra, s.hr0, s.rmssd, s.hrmax, s.hravg, s.hrrec, s.sys0, s.dia0, s.sys1, s.dia1, s.sys60, s.dia60, (s.flags || []).join(' | '), s.notes, s.beispiel ? 'ja' : 'nein'].map(f).join(';'));
     });
     return '﻿' + lines.join('\r\n');
@@ -608,8 +608,8 @@
     var box = $('savedBox'); if (!box) return;
     var hs = s.hrs ? s.hrs.filter(function (v) { return v != null; }) : [];
     function row(k, v, ok) { return '<div class="sv-row"><span>' + k + '</span><b class="' + (ok === false ? 'miss' : '') + '">' + v + '</b></div>'; }
-    var where = memMode ? 'Nur auf diesem Gerät gespeichert, noch nicht in der gemeinsamen Datenbank' : 'In der gemeinsamen Datenbank gespeichert';
-    box.innerHTML = '<div class="sv-h"><i>&#10003;</i><div><b>Gespeichert</b><span>' + esc(name(s.person)) + ' · ' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + ' · ' + s.mg + ' mg</span></div><button type="button" class="btn small" id="svX">Schließen</button></div>' +
+    var where = s.probe ? 'Probelauf: nur auf diesem Bildschirm angezeigt, nicht in der Datenbank gespeichert' : memMode ? 'Nur auf diesem Gerät gespeichert, noch nicht in der gemeinsamen Datenbank' : 'In der gemeinsamen Datenbank gespeichert';
+    box.innerHTML = '<div class="sv-h"><i>&#10003;</i><div><b>' + (s.probe ? 'Probelauf gespeichert' : 'Gespeichert') + '</b><span>' + esc(name(s.person)) + ' · ' + esc(CONDS[s.cond] ? CONDS[s.cond].short : s.cond) + ' · ' + s.mg + ' mg</span></div><button type="button" class="btn small" id="svX">Schließen</button></div>' +
       '<p class="sv-where' + (memMode ? ' warn' : '') + '">' + where + '</p><p class="sv-where" id="svVerify"></p>' +
       row('Wiederholungen', s.reps != null ? s.reps : 'fehlt', s.reps != null) +
       row('Ruhepuls', s.hr0 != null ? s.hr0 + ' bpm' : 'nicht eingetragen', s.hr0 != null) +
@@ -771,7 +771,7 @@
       left--; xClock(left, tot);
       if (left <= 0) {
         clearInterval(X.timer); P.mode = null; var s = P.samples.length ? P.samples.filter(function (q) { return q.t > P.samples[0].t + (X.probe ? 2000 : 15000); }) : [], hr = mean(s.map(function (q) { return q.hr; })), rm = rmssd(P.rr);
-        if (!P.demo) { if (hr != null) $('f-hr0').value = Math.round(hr); if (rm != null) $('f-rmssd').value = Math.round(rm); }
+        if (!P.demo || X.probe) { if (hr != null) $('f-hr0').value = Math.round(hr); if (rm != null) $('f-rmssd').value = Math.round(rm); }
         var txt = hr != null ? 'Ruhe: ' + Math.round(hr) + ' bpm' + (rm != null ? ', HRV ' + Math.round(rm) + ' ms. ' : '. ') : 'Keine Pulsdaten empfangen. ';
         xAfterRest(); xInfo(txt + $('xInfo').textContent);
       }
@@ -799,24 +799,36 @@
     if (ph === 'connect') { X.nostrap = true; xPhase('ready'); } else if (ph === 'setready') { X.nostrap = true; lampUpdate(); } else if (ph === 'ready') xAfterRest(); else if (ph === 'intake') { $('f-wait').value = ''; xPhase('setready'); }
   }
   function xSave() {
-    if (X.probe) { if (num($('f-reps').value) == null) { xInfo('Bitte die Wiederholungen eintragen.'); return; } clearTimeout(autoT); X.phase = 'probedone'; $('xMain').textContent = 'Probelauf beenden'; $('xMain').disabled = false; xInfo('Probelauf fertig. In einer echten Messung würde die App jetzt Wiederholungen, Pulskurve, Ruhepuls, HRV und Erholung speichern. Im Probelauf wurde nichts gespeichert.'); return; }
+    if (X.probe) { if (num($('f-reps').value) == null) { xInfo('Bitte die Wiederholungen eintragen.'); return; } clearTimeout(autoT);
+      var pd = curData(); if (pd.cond === 'null' && pd.mg == null) pd.mg = 0; if (ui.hrs) pd.hrs = ui.hrs.slice(); if (ui.setsec) pd.setsec = ui.setsec; pd.sess = ui.sess; pd.saved = Date.now(); pd.probe = true; pd.flags = []; pd.id = 'probe-' + pd.saved; pd.notes = 'Probelauf, ' + (X.probeLive ? 'Puls live vom Gurt' : 'Puls simuliert') + ', Zeiten verkürzt';
+      probeList.push(pd); sessions = sessions.concat([pd]);
+      X.phase = 'probedone'; $('xMain').textContent = 'Probelauf beenden'; $('xMain').disabled = false;
+      xInfo('Probelauf fertig. Die Messung steht jetzt unter „Ergebnisse“ (Tabelle und Pulsverlauf), markiert als Probelauf. In die Datenbank wurde nichts geschrieben.');
+      renderAll(true); setTab('ergebnisse'); showSaved(pd); return; }
     if (num($('f-reps').value) == null) { xInfo('Bitte die Wiederholungen eintragen.'); return; }
     if (!$('f-meal').value) $('f-meal').value = 'leicht'; if ($('f-extra').value === '') $('f-extra').value = 0;
     $('saveBtn').click(); setTimeout(function () { if ($('formMsg').textContent) xInfo($('formMsg').textContent); }, 400);
   }
-  function startProbe() {
-    if (P.on && !P.demo) return;
-    X.probe = true; document.documentElement.classList.add('probe'); $('probeBar').hidden = false; $('probeStart').hidden = true;
-    if (!P.demo) toggleDemo(); clearInterval(X.timer); xPhase('ready');
-    xInfo('Probelauf: Der simulierte Gurt ist verbunden. Tippe „Messung starten“. Die Ruhemessung dauert hier 10 Sekunden statt 2 Minuten.');
+  function startProbe(live) {
+    X.probe = true; X.probeLive = !!live; document.documentElement.classList.add('probe'); $('probeBar').hidden = false; $('probeStart').hidden = true; if ($('probeStartLive')) $('probeStartLive').hidden = true;
+    clearInterval(X.timer);
+    if (live) {
+      if (P.demo) toggleDemo();
+      if (P.on) { xPhase('ready'); xInfo('Probelauf: Gurt ist verbunden. Tippe „Messung starten“. Die Ruhemessung dauert hier 10 Sekunden.'); }
+      else { xPhase('connect'); xInfo('Probelauf: Gurt anfeuchten, anlegen, dann „Gurt verbinden“ tippen.'); }
+    } else {
+      if (P.on && !P.demo) X.probeLive = true; else if (!P.demo) toggleDemo();
+      xPhase('ready'); xInfo('Probelauf: Tippe „Messung starten“. Die Ruhemessung dauert hier 10 Sekunden statt 2 Minuten.');
+    }
+    $('probeTxt').textContent = (X.probeLive ? 'Puls live vom Gurt' : 'Puls simuliert') + ', Zeiten verkürzt (Ruhe 10 s, Wartezeit 15 s, Erholung 10 s). Nicht in der Datenbank.';
     $('probeBar').scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
   function stopProbe() {
     clearInterval(X.timer); clearInterval(setClockT); clearInterval(P.timer); clearTimeout(autoT); P.mode = null;
     if (P.demo) toggleDemo();
-    X.probe = false; X.nostrap = false; document.documentElement.classList.remove('probe'); $('probeBar').hidden = true; $('probeStart').hidden = false;
+    X.probe = false; X.nostrap = false; document.documentElement.classList.remove('probe'); $('probeBar').hidden = true; $('probeStart').hidden = false; if ($('probeStartLive')) $('probeStartLive').hidden = !navigator.bluetooth;
     ['f-reps', 'f-rpe', 'f-hr0', 'f-rmssd', 'f-hrmax', 'f-hravg', 'f-hrrec', 'f-uhr'].forEach(function (id) { if ($(id)) $(id).value = ''; }); $('f-wait').value = 60; ui.hrs = null; ui.setsec = null;
-    $('setBox').hidden = true; $('setChart').innerHTML = ''; $('setMsg').textContent = ''; xPhase('connect'); xInfo('Probelauf beendet. Es wurde nichts gespeichert.');
+    $('setBox').hidden = true; $('setChart').innerHTML = ''; $('setMsg').textContent = ''; xPhase(P.on ? 'ready' : 'connect'); xInfo('Probelauf beendet. In die Datenbank wurde nichts geschrieben.');
   }
   function xReset() {
     clearInterval(X.timer); clearInterval(setClockT); if (P.mode === 'set' || P.mode === 'rest') P.mode = null;
@@ -905,13 +917,13 @@
     clearInterval(setClockT); P.tStop = Date.now(); var dur = Math.round((P.tStop - P.t0) / 1000), s = P.samples.filter(function (q) { return q.t >= P.t0 && q.t <= P.tStop; }), hs = s.map(function (q) { return q.hr; });
     var stopHr = lastMean(3); $('setClock').textContent = mmss(dur); ui.setsec = dur; $('recBar').hidden = true;
     drawSetChart(s, dur);
-    if (hs.length && !P.demo) { $('f-hrmax').value = Math.max.apply(null, hs); $('f-hravg').value = Math.round(mean(hs)); ui.hrs = hs; }
+    if (hs.length && (!P.demo || X.probe)) { $('f-hrmax').value = Math.max.apply(null, hs); $('f-hravg').value = Math.round(mean(hs)); ui.hrs = hs; }
     if (!P.on) { P.mode = null; $('setMsg').textContent = 'Gestoppt. Trage jetzt die Wiederholungen ein.'; xPhase('reps'); return; }
     P.mode = 'rec'; xPhase('rec'); var left = X.probe ? 10 : 60;
     $('setMsg').textContent = 'Satz beendet. Trage die Wiederholungen ein. Die Erholung wird noch gemessen (' + left + ' s).';
     P.timer = setInterval(function () {
       left--; $('setMsg').textContent = 'Satz beendet. Trage die Wiederholungen ein. Die Erholung wird noch gemessen (' + left + ' s).';
-      if (left <= 0) { clearInterval(P.timer); var after = lastMean(3); P.mode = null; xPhase('reps'); if (stopHr != null && after != null && !P.demo) $('f-hrrec').value = Math.round(stopHr - after); $('setMsg').textContent = (X.probe ? 'Probelauf, simulierte Werte. ' : '') + 'Fertig. Puls fällt in 1 Minute um ' + (stopHr != null && after != null ? Math.round(stopHr - after) : '–') + ' bpm.'; }
+      if (left <= 0) { clearInterval(P.timer); var after = lastMean(3); P.mode = null; xPhase('reps'); if (stopHr != null && after != null && (!P.demo || X.probe)) $('f-hrrec').value = Math.round(stopHr - after); $('setMsg').textContent = (X.probe ? 'Probelauf, simulierte Werte. ' : '') + 'Fertig. Puls fällt in 1 Minute um ' + (stopHr != null && after != null ? Math.round(stopHr - after) : '–') + ' bpm.'; }
     }, 1000);
   }
 
@@ -1287,7 +1299,7 @@
   /* Leere Auswertungen weglassen: Grafiken erscheinen erst, wenn es etwas zu zeigen gibt. */
   function applyVisibility() {
     var u = usable(), seen = {}; u.forEach(function (x) { seen[x.cond] = 1; });
-    var nC = Object.keys(seen).length, hr = u.some(function (x) { return x.hrs && x.hrs.length > 1; });
+    var nC = Object.keys(seen).length, hr = u.concat(probeList).some(function (x) { return x.hrs && x.hrs.length > 1; });
     var vs = [0, 1].some(function (p) { return condMean(p, 'o300') != null && condMean(p, 't300') != null; });
     function vis(id, on) { var el = $(id), pn = el && el.closest('.panel'); if (pn) pn.hidden = !on; }
     vis('scatter', nC >= 3); vis('bars', nC >= 2); vis('vsBox', vs); vis('hrBox', hr);
@@ -1358,7 +1370,7 @@
     $('backBtn').addEventListener('click', function () { ui.step = Math.max(0, ui.step - 1); $('formMsg').textContent = ''; renderSteps(); });
     $('form').addEventListener('submit', saveForm);
     $('pFile').addEventListener('change', function (e) { importPolar(e.target.files && e.target.files[0]); e.target.value = ''; }); $('pDemo').addEventListener('click', toggleDemo); $('pTest').addEventListener('click', runTest); $('pDiag').addEventListener('click', function () { showDiag(''); }); setInterval(lampUpdate, 1000); ['x-kg', 'x-load', 'f-reps'].forEach(function (id) { $(id).addEventListener('input', function () { setTimeout(xAuto, 0); }); }); $('repMinus').addEventListener('click', xAuto); $('repPlus').addEventListener('click', xAuto);
-    $('xMain').addEventListener('click', xMainClick); $('probeStart').addEventListener('click', startProbe); $('probeStop').addEventListener('click', stopProbe); $('xSkip').addEventListener('click', xSkipClick);
+    $('xMain').addEventListener('click', xMainClick); $('probeStart').addEventListener('click', function () { startProbe(false); }); if ($('probeStartLive')) { $('probeStartLive').hidden = !navigator.bluetooth; $('probeStartLive').addEventListener('click', function () { startProbe(true); }); } $('probeStop').addEventListener('click', stopProbe); $('xSkip').addEventListener('click', xSkipClick);
     $('xPerson').addEventListener('click', function (e) { var b = e.target.closest('[data-xp]'); if (!b) return; $('f-person').value = b.getAttribute('data-xp'); onPersonChange(); });
     [['x-kg', 'f-kg'], ['x-load', 'f-load']].forEach(function (q) { $(q[0]).addEventListener('input', function () { $(q[1]).value = this.value; $(q[1]).dataset.auto = ''; updateDose(); }); });
     $('shuffleBtn').addEventListener('click', function () {
@@ -1386,7 +1398,7 @@
     dbApi.collection('body').onSnapshot(function (snap) { bodies = snap.docs.map(function (dc) { var d = Object.assign({}, dc.data()); d.id = dc.id; return d; }); renderAll(true); }, function () { });
     dbApi.collection('images').onSnapshot(function (snap) { imgs = {}; snap.docs.forEach(function (dc) { var d = dc.data(); if (d && d.data) imgs[dc.id] = d.data; }); renderAll(true); }, function () { });
     dbApi.collection('sessions').onSnapshot(function (snap) {
-      sessions = snap.docs.map(function (dc) { var d = Object.assign({}, dc.data()); d.id = dc.id; return unpackHr(d); }).filter(function (s) { return !s.beispiel; });
+      sessions = snap.docs.map(function (dc) { var d = Object.assign({}, dc.data()); d.id = dc.id; return unpackHr(d); }).filter(function (s) { return !s.beispiel; }).concat(probeList);
       if (!snap.metadata.fromCache) { ui.loaded = true; clearTimeout(timer); }
       renderAll(true);
     }, function () { ui.loaded = true; renderAll(true); });
