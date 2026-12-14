@@ -4,7 +4,7 @@ r = pathlib.Path(__file__).parent
 b64 = lambda n: base64.b64encode((r / 'img' / n).read_bytes()).decode()
 head = (r / 'src/head.html').read_text().split('\n')
 title, meta, fonts = head[0], head[1], head[2]
-js = (r / 'src/app.js').read_text().replace('@@ORIGIN@@', b64('origin.jpg')).replace('@@PROFUEL@@', b64('profuel.jpg'))
+js = (r / 'src/app.js').read_text().replace('@@ORIGIN@@', b64('origin.jpg')).replace('@@PROFUEL@@', b64('profuel.jpg')).replace('@@ENERGY@@', b64('energy.jpg'))
 assert '@@' not in js
 css = (r / 'src/style.css').read_text()
 gh = (r / 'src/githubdb.js').read_text()

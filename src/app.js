@@ -3,12 +3,13 @@
   var $ = function (id) { return document.getElementById(id); };
   var IMG_ORIGIN = 'data:image/jpeg;base64,@@ORIGIN@@';
   var IMG_PROFUEL = 'data:image/jpeg;base64,@@PROFUEL@@';
+  var IMG_ENERGY = 'data:image/jpeg;base64,@@ENERGY@@';
 
   /* ---------- Bedingungen ---------- */
   var CONDS = {
     'null':   { label: 'Nullrunde (kein Koffein)', short: 'Null', mg: 0, group: 'null' },
     'kaffee': { label: 'Filterkaffee, 1 große Tasse (ca. 250 ml)', short: 'Kaffee', mg: 100, group: 'kaffee', prod: 'kaffee' },
-    'energy': { label: 'Energy Drink: Monster 500 ml oder 2× Red Bull 250 ml', short: 'Energy', mg: 160, group: 'energy', prod: 'energy' },
+    'energy': { label: 'Energy Drink: Monster Energy 500 ml', short: 'Energy', mg: 160, group: 'energy', prod: 'energy' },
     't200':   { label: 'ProFuel-Tablette, 1 Stück', short: 'Tab 200', mg: 200, group: 'tablette', prod: 'profuel' },
     't300':   { label: 'ProFuel-Tabletten, 1,5 Stück', short: 'Tab 300', mg: 300, group: 'tablette', prod: 'profuel' },
     'o150':   { label: 'Booster (MyProtein Origin Pre-Workout), ½ Portion', short: 'Booster ½', mg: 150, group: 'booster', prod: 'origin' },
@@ -64,7 +65,7 @@
     return best && bd <= 14 * 86400000 ? best : null;
   }
   function kgOf(s) { var b = bodyFor(s.person, s.date); return (b && b.kg) || s.kg || cfg.kg[s.person] || null; }
-  function imgFor(key) { return imgs[key] || (key === 'origin' ? IMG_ORIGIN : key === 'profuel' ? IMG_PROFUEL : null); }
+  function imgFor(key) { return imgs[key] || (key === 'origin' ? IMG_ORIGIN : key === 'profuel' ? IMG_PROFUEL : key === 'energy' ? IMG_ENERGY : null); }
   function sleepAvg(s) { var v = [s.s1, s.s2, s.s3].filter(function (x) { return x != null; }); return v.length === 3 ? mean(v) : null; }
   function dateDE(iso) { if (!iso) return '–'; var p = iso.split('-'); return p[2] + '.' + p[1] + '.'; }
   function dayDE(iso) { var d = new Date(iso + 'T12:00:00'); return ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'][d.getDay()] + ' ' + dateDE(iso); }
@@ -945,8 +946,8 @@
         ingr: 'Koffein (200 mg pro Tablette), Füllstoff mikrokristalline Cellulose, Trennmittel (Magnesiumsalze der Speisefettsäuren). Mehr ist nicht drin.', note: 'Test: 1 Tablette (200 mg) und 1,5 Tabletten (300 mg). Auf der Packung steht „Täglich eine Tablette“. 1,5 Tabletten liegen darüber, aber unter der EFSA-Grenze von 400 mg pro Tag. Vorher mit Eltern oder Lehrkraft absprechen.' }) +
       card({ key: 'origin', role: 'Booster', name: 'MyProtein Booster (MyProtein Origin Pre-Workout), Strawberry Laces', size: 'Pulver, 1 Portion = 300 mg Koffein', img: '<img alt="Dose MyProtein Booster (MyProtein Origin Pre-Workout)" src="' + IMG_ORIGIN + '">', mg: '150 und 300', mgNum: 300,
         ingr: '300 mg Koffein, 8,0 g L-Citrullin-DL-Malat, 3,5 g Beta-Alanin, dazu laut Herstellerseite u. a. rund 4 g Arginin (AAKG) und rund 250 mg L-Theanin.', note: 'Test: ½ Portion (150 mg) und 1 Portion (300 mg). Zahlen stammen von der Produktseite der EU-Variante. Prüft sie auf eurem Etikett. Beta-Alanin macht Kribbeln im Gesicht, das ist harmlos. Mehr als 1 Portion ist tabu: 450 mg wären über der Tagesgrenze.' }) +
-      card({ key: 'energy', role: 'Energy Drink', name: 'Monster Energy 500 ml, oder 2× Red Bull 250 ml', size: 'Beide 32 mg Koffein pro 100 ml', img: canSVG('#1f6f5a', '#0d2236', '500 ml'), mg: '160', mgNum: 160,
-        ingr: 'Wasser, Zucker, Kohlensäure, Taurin, Koffein und weitere Zusätze. Red Bull: 80 mg pro 250-ml-Dose, Monster: 160 mg pro 500-ml-Dose (Hersteller- und Verbraucherzentrale-Angaben).', note: 'Entscheidet euch für EIN Produkt und bleibt dabei. Tippe links auf „Eigenes Foto einfügen“ für das Originalbild. Der Zucker kann den Test beeinflussen: vorher gleich essen.' }) +
+      card({ key: 'energy', role: 'Energy Drink', name: 'Monster Energy 500 ml', size: '32 mg Koffein pro 100 ml', img: '<img alt="Dose Monster Energy 500 ml" src="' + IMG_ENERGY + '">', mg: '160', mgNum: 160,
+        ingr: 'Wasser, Zucker, Kohlensäure, Taurin, Koffein, Ginseng und weitere Zusätze. 160 mg Koffein pro 500-ml-Dose (Herstellerangabe).', note: 'Test: 1 Dose (160 mg), innerhalb von 10 Minuten getrunken. Der Zucker kann den Test beeinflussen.' }) +
       card({ key: 'kaffee', role: 'Kaffee', name: 'Filterkaffee, große Tasse', size: 'ca. 250 ml, immer dieselbe Sorte und Stärke', img: cupSVG(), mg: '100', mgNum: 100,
         ingr: 'Kaffee und Wasser. Der Koffeingehalt schwankt je nach Sorte und Zubereitung.', note: '100 mg sind eine Schätzung. Zählt im Bericht als „ca.“. Bei Unsicherheit bleibt der Wert in der Auswertung eine Annäherung.' });
   }
